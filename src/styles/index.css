@@ -416,7 +416,10 @@ body.cursor-trail-active {
   }
 
   .display-title {
-    font-family: "Unbounded", "Source Sans 3", sans-serif;
+    /* V3 (2026-12-03): each route sets --v3-display-font on the layout
+       wrapper, so headings take that page's own display face; Unbounded
+       remains the fallback before/without the variable. */
+    font-family: var(--v3-display-font, "Unbounded"), "Unbounded", "Source Sans 3", sans-serif;
     letter-spacing: -0.02em;
     line-height: 0.95;
   }

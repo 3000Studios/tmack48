@@ -1,85 +1,80 @@
 import { lazy, Suspense } from "react";
 import { useLocation } from "react-router-dom";
-import { backdropVariantForPath, BACKDROP_PRESETS } from "@/lib/pageBackdropVariant";
+import { v3ConfigForPath } from "@/lib/v3Backgrounds";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
-// The clear-water / gold-ripple surface (see LiquidWater) — lazy so the
-// simulation never blocks first paint.
-const LiquidWater = lazy(() => import("@/components/effects/LiquidWater"));
+// Per-route V3 canvas scene — lazy so it never blocks first paint.
+const V3Backdrop = lazy(() => import("@/components/effects/V3Backdrop"));
 
 /**
  * Fixed wallpaper behind all page content (z above body bg, below chrome).
  *
- * Boss order 2026-11-07: the body wallpaper is his Tmack48 alley film —
- * the gold TMACK48 MUSIC wall in the rain, looping full-viewport behind
- * every page (poster frame for reduced motion). It supersedes the
- * 2026-11-06 spotlight rig as the wallpaper; the per-variant color wash
- * stays as a light tint layer.
+ * V3 refresh (Boss order 2026-12-03): every route now gets its OWN
+ * background — a unique palette, display font (set in Layout via the
+ * route config) and procedural Canvas 2D scene from
+ * `v3ConfigForPath()`. No shared house look and no art reused across
+ * routes: the previous one-film-for-every-page stack (the Boss-supplied
+ * alley film, 2026-11-07) now lives ONLY on the home page, where it
+ * sits under the home stage-beam scene; the film file itself is
+ * untouched. The full-page LiquidWater layer came off with the V3
+ * refresh — it was the same surface on every page.
  *
- * Boss order 2026-11-07 (afternoon): the clear-water surface with gold
- * ripples fills the WHOLE page on every page — it renders as this
- * backdrop's top layer, above the alley film and behind every element
- * (nav z-60, main z-10, footer content z-10 all sit above this fixed
- * z-[2] stack).
+ * Layer order inside this fixed stack: per-route CSS gradient fallback
+ * (paints before JS) → home-only alley film → V3 canvas scene →
+ * legibility scrim (keeps body text ≥4.5:1 over the art) → grain.
  */
 export default function PageBackdrop() {
   const { pathname } = useLocation();
-  const variant = backdropVariantForPath(pathname);
-  const preset = BACKDROP_PRESETS[variant];
+  const config = v3ConfigForPath(pathname);
   const reduced = useReducedMotion();
+  const isHome = pathname.replace(/\/+$/, "") === "";
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[2] overflow-hidden" aria-hidden>
-      <div
-        className="absolute inset-0 bg-[radial-gradient(ellipse_120%_80%_at_50%_-10%,rgba(212,175,55,0.14),transparent_52%),radial-gradient(ellipse_90%_60%_at_80%_100%,rgba(127,219,255,0.08),transparent_45%),#020202]"
-        style={{ zIndex: 0 }}
-      />
-      {/* The alley wallpaper film (Boss-supplied, 2026-11-07) */}
-      {reduced ? (
-        <img
-          src="/wallpaper/tmack48-alley.jpg"
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ zIndex: 1, objectPosition: "62% 50%", filter: "brightness(0.6)" }}
-        />
-      ) : (
-        <video
-          src="/wallpaper/tmack48-alley.mp4"
-          poster="/wallpaper/tmack48-alley.jpg"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          className="absolute inset-0 h-full w-full object-cover"
-          style={{ zIndex: 1, objectPosition: "62% 50%", filter: "brightness(0.6)" }}
-        />
-      )}
-      {/* Legibility veil — darker at the edges, lets the wall breathe mid-frame */}
-      <div
-        className="absolute inset-0"
-        style={{
-          zIndex: 2,
-          background:
-            "linear-gradient(180deg, rgba(2,2,2,0.55) 0%, rgba(2,2,2,0.18) 22%, rgba(2,2,2,0.12) 55%, rgba(2,2,2,0.5) 100%)",
-        }}
-      />
-      {/* Per-variant color wash — tints the wallpaper per page */}
+    <div
+      className="pointer-events-none fixed inset-0 z-[2] overflow-hidden"
+      aria-hidden
+      data-v3-backdrop={config.id}
+    >
+      {/* Per-route CSS gradient fallback — first paint, no-JS, pre-hydration */}
+      <div className="absolute inset-0" style={{ zIndex: 0, background: config.base }} />
+      {/* The alley wallpaper film (Boss-supplied, 2026-11-07) — home only under V3 */}
+      {isHome &&
+        (reduced ? (
+          <img
+            src="/wallpaper/tmack48-alley.jpg"
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ zIndex: 1, objectPosition: "62% 50%", filter: "brightness(0.55)" }}
+          />
+        ) : (
+          <video
+            src="/wallpaper/tmack48-alley.mp4"
+            poster="/wallpaper/tmack48-alley.jpg"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ zIndex: 1, objectPosition: "62% 50%", filter: "brightness(0.55)" }}
+          />
+        ))}
+      {/* Per-route V3 procedural scene */}
+      <div className="absolute inset-0" style={{ zIndex: 2 }}>
+        <Suspense fallback={null}>
+          <V3Backdrop key={config.id + config.mode} config={config} />
+        </Suspense>
+      </div>
+      {/* Legibility scrim — surface separation so text stays ≥4.5:1 */}
       <div
         className="absolute inset-0"
         style={{
           zIndex: 3,
-          background: `radial-gradient(ellipse 70% 50% at 50% 38%, ${preset.accent}1a 0%, transparent 62%), radial-gradient(ellipse 45% 35% at 82% 88%, ${preset.chill}14 0%, transparent 60%), radial-gradient(ellipse 40% 30% at 12% 78%, ${preset.rim}0f 0%, transparent 60%)`,
+          background:
+            "linear-gradient(180deg, rgba(2,2,3,0.58) 0%, rgba(2,2,3,0.34) 24%, rgba(2,2,3,0.30) 55%, rgba(2,2,3,0.58) 100%)",
         }}
       />
       <div className="noise-overlay absolute inset-0 opacity-[0.04]" style={{ zIndex: 4, pointerEvents: "none" }} />
-      {/* Full-page clear water with gold ripples — top backdrop layer,
-          behind every element on the page (Boss order 2026-11-07) */}
-      <div className="absolute inset-0" style={{ zIndex: 5 }}>
-        <Suspense fallback={null}>
-          <LiquidWater />
-        </Suspense>
-      </div>
     </div>
   );
 }

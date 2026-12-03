@@ -9,9 +9,12 @@ import MrBigNuttsBot from "@/components/home/MrBigNuttsBot";
 import PageBackdrop from "@/components/layout/PageBackdrop";
 import InstallPrompt from "@/components/ui/InstallPrompt";
 import { trackPageView } from "@/lib/analytics";
+import { v3ConfigForPath } from "@/lib/v3Backgrounds";
+import type { CSSProperties } from "react";
 
 export default function Layout() {
   const loc = useLocation();
+  const v3 = v3ConfigForPath(loc.pathname);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
@@ -19,7 +22,12 @@ export default function Layout() {
   }, [loc.pathname]);
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-x-clip">
+    <div
+      className="relative flex min-h-dvh flex-col overflow-x-clip"
+      data-v3-route={v3.id}
+      data-v3-font={v3.fontName}
+      style={{ "--v3-display-font": v3.fontStack } as CSSProperties}
+    >
       <PageBackdrop />
       {/* Diamond trail on every page; system cursor stays visible */}
       <CursorTrail enabled />
